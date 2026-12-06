@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NutriLog</title>
+<meta name="theme-color" content="#2f7d4f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NutriLog">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1f1c;--mute:#6b6f68;--line:#e3e1da;--acc:#2f7d4f;--acc-ink:#fff;--warn:#b5541c;--warn-bg:#fbefe6;--pop:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#141614;--card:#1d201d;--ink:#e9ebe6;--mute:#9aa096;--line:#2f332f;--acc:#5cb37d;--acc-ink:#0d150f;--warn:#e9935f;--warn-bg:#2d211a;--pop:#252925}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:30;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--line)}
+header h1{margin:0 auto;max-width:640px;font-size:20px}
+main{padding:12px 14px calc(90px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+h2{font-size:16px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+input,select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}
+input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.field{position:relative;margin-bottom:10px}
+.btn{display:block;font:inherit;font-weight:600;padding:12px 16px;border-radius:10px;border:0;background:var(--acc);color:var(--acc-ink);width:100%;cursor:pointer}
+.btn+.btn,.row+.btn{margin-top:8px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);font-weight:500}
+.btn.danger{background:transparent;border:1px solid var(--warn);color:var(--warn);font-weight:500}
+.iconbtn{flex:none;width:46px;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;cursor:pointer}
+.linkbtn{background:none;border:0;color:var(--acc);font:inherit;padding:6px 0;cursor:pointer;text-decoration:underline}
+.datebar{display:flex;gap:8px;align-items:center}
+.datebar input{flex:1;text-align:center}
+.dayname{text-align:center;color:var(--mute);font-size:14px;margin-top:6px}
+.sugg{position:absolute;left:0;right:0;top:100%;z-index:40;background:var(--pop);border:1px solid var(--line);border-radius:10px;margin-top:4px;max-height:264px;overflow:auto;box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.sugg button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
+.sugg button:last-child{border-bottom:0}
+.sugg button.on,.sugg button:hover{background:var(--bg)}
+.sugg mark{background:none;color:var(--acc);font-weight:700}
+small,.mute{color:var(--mute)}
+.note{background:var(--warn-bg);color:var(--ink);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{border-bottom:1px solid var(--line);padding:10px 0}
+ul.list li:last-child{border-bottom:0}
+.item{display:flex;align-items:center;gap:10px}
+.item .main{flex:1;min-width:0;cursor:pointer}
+.item .main b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.item .val{white-space:nowrap;font-variant-numeric:tabular-nums}
+.x{flex:none;width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--mute);font-size:18px;cursor:pointer}
+.joker{background:var(--warn-bg);border-radius:10px;padding:10px!important;margin:6px 0;border:0!important}
+.edit{display:flex;gap:8px;margin-top:8px;align-items:end}
+.edit .field{margin:0;flex:1}
+.edit .btn{width:auto;flex:none}
+table.kv{width:100%;border-collapse:collapse;font-size:15px}
+table.kv td{padding:6px 0;border-bottom:1px solid var(--line)}
+table.kv td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+table.kv tr:last-child td{border-bottom:0}
+.nrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.nrow .field{margin:0}
+.nrow .nn{flex:1.4}
+.nrow .nv{flex:1}
+.nrow .nu{flex:none;width:74px;text-align:center;color:var(--mute);font-size:14px}
+.nrow .nu select{padding:11px 4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.chips button{font:inherit;font-size:14px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.seg button{flex:1;font:inherit;font-size:14px;padding:10px 6px;border:0;background:var(--card);color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--acc);color:var(--acc-ink);font-weight:600}
+.tblwrap{overflow:auto;max-height:55vh;border:1px solid var(--line);border-radius:10px;margin-bottom:12px}
+table.tbl{border-collapse:collapse;font-size:13px}
+table.tbl th,table.tbl td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+table.tbl thead th{position:sticky;top:0;background:var(--card);z-index:1}
+table.tbl th:first-child,table.tbl td:first-child{position:sticky;left:0;background:var(--card);text-align:left;z-index:2}
+table.tbl td.txt{text-align:left;white-space:normal;min-width:90px}
+details summary{cursor:pointer;font-weight:600}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+.stat:last-of-type{border-bottom:0}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;padding:8px 0 10px;background:none;border:0;color:var(--mute);font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav.tabs button span{font-size:20px;line-height:1.2}
+nav.tabs button.on{color:var(--acc);font-weight:600}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;max-width:90vw;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header><h1 id="title">Log</h1></header>
+<main>
+
+<!-- ============ LOG ============ -->
+<section id="tab-log" class="tab">
+  <div class="card">
+    <div class="datebar">
+      <button class="iconbtn" id="prevDay" aria-label="Previous day">‹</button>
+      <input type="date" id="logDate" aria-label="Date">
+      <button class="iconbtn" id="nextDay" aria-label="Next day">›</button>
+    </div>
+    <div class="dayname"><span id="dayName"></span> <button class="linkbtn" id="goToday" hidden>back to today</button></div>
+  </div>
+
+  <div class="card">
+    <div class="field"><label for="food">Ingredient</label><input id="food" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Start typing…"></div>
+    <div class="row">
+      <div class="field"><label for="grams">Weight used (g, raw)</label><input id="grams" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+      <div class="field" style="flex:.6"><label for="pct">Eaten %</label><input id="pct" inputmode="decimal" autocomplete="off" value="100"></div>
+    </div>
+    <div id="unknown" class="note" hidden></div>
+    <button class="btn" id="addEntry">Add</button>
+    <button class="btn ghost" id="jokerToggle">🃏 Joker: ate out / not tracked</button>
+    <div id="jokerForm" hidden style="margin-top:10px">
+      <div class="field"><label for="jNote">What was it?</label><input id="jNote" placeholder="e.g. pizza at Luigi's" autocomplete="off"></div>
+      <div class="field"><label for="jKcal">Calorie guess (kcal, optional)</label><input id="jKcal" inputmode="decimal" autocomplete="off"></div>
+      <button class="btn" id="jAdd">Add joker</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Entries <small id="dayCount"></small></h2>
+    <ul class="list" id="entryList"></ul>
+  </div>
+
+  <div class="card">
+    <h2>Day totals</h2>
+    <div id="dayTotals"></div>
+  </div>
+</section>
+
+<!-- ============ FOODS ============ -->
+<section id="tab-foods" class="tab" hidden>
+  <div id="foodListView">
+    <div class="card">
+      <div class="field"><input id="foodSearch" placeholder="Search foods" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search foods"></div>
+      <button class="btn" id="newFood">+ New food</button>
+    </div>
+    <div class="card"><ul class="list" id="foodList"></ul></div>
+    <details class="card" id="nutDetails">
+      <summary>Nutrients (<span id="nutCount"></span>)</summary>
+      <ul class="list" id="nutList"></ul>
+      <p class="hint">New nutrients are created when you type a new name while editing a food. Here you can rename one, change its unit, or delete it.</p>
+    </details>
+  </div>
+
+  <div id="foodEditor" hidden>
+    <div class="card">
+      <h2 id="feTitle">New food</h2>
+      <div class="field"><label for="fName">Name</label><input id="fName" autocomplete="off"></div>
+      <label>Values per 100 g raw. Leave empty if unknown.</label>
+      <div id="nrows"></div>
+      <button class="btn ghost" id="addNutRow">+ Add a new nutrient</button>
+    </div>
+    <div class="row"><button class="btn ghost" id="fCancel">Cancel</button><button class="btn" id="fSave">Save</button></div>
+    <button class="btn danger" id="fDelete" style="margin-top:20px">Delete this food</button>
+  </div>
+</section>
+
+<!-- ============ EXPORT ============ -->
+<section id="tab-export" class="tab" hidden>
+  <div class="card">
+    <div class="row">
+      <div class="field"><label for="exFrom">From</label><input type="date" id="exFrom"></div>
+      <div class="field"><label for="exTo">To</label><input type="date" id="exTo"></div>
+    </div>
+    <div class="chips">
+      <button data-range="7">Last 7 days</button>
+      <button data-range="30">Last 30 days</button>
+      <button data-range="month">This month</button>
+      <button data-range="lastmonth">Last month</button>
+    </div>
+    <div class="seg" id="exKind">
+      <button data-k="A" class="on">A · Ingredients (g)</button>
+      <button data-k="B">B · Nutrients</button>
+    </div>
+    <div class="tblwrap" id="exPreview"></div>
+    <button class="btn" id="exXlsx">Download Excel (both tables)</button>
+    <button class="btn ghost" id="exCsv">Download CSV (shown table)</button>
+    <div class="field" style="margin-top:12px">
+      <label for="csvStyle">CSV style</label>
+      <select id="csvStyle">
+        <option value="intl">International: 1.5 , comma-separated</option>
+        <option value="eu">European: 1,5 ; semicolon-separated</option>
+      </select>
+    </div>
+    <p class="hint">Table A shows grams actually eaten (weight × eaten %). Table B totals each nutrient per day. Joker days are marked in both.</p>
+  </div>
+</section>
+
+<!-- ============ BACKUP ============ -->
+<section id="tab-backup" class="tab" hidden>
+  <div class="card">
+    <h2>Your data on this device</h2>
+    <div id="stats"></div>
+    <div id="backupNag" class="note" hidden style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <h2>Backup</h2>
+    <p class="mute" style="margin-top:0;font-size:14px">Saves everything into one file. On your phone the share menu opens: choose Filen and a folder. If no share menu appears, the file goes to Downloads; upload it from the Filen app.</p>
+    <button class="btn" id="doBackup">Back up now</button>
+  </div>
+  <div class="card">
+    <h2>Restore</h2>
+    <p class="mute" style="margin-top:0;font-size:14px">Pick a backup file (for example from Filen). This replaces all data in the app on this device.</p>
+    <button class="btn ghost" id="doRestore">Restore from file…</button>
+    <input type="file" id="restoreFile" hidden>
+  </div>
+  <p class="hint" style="text-align:center">NutriLog · data is stored only in this browser on this device.</p>
+</section>
+
+</main>
+
+<nav class="tabs">
+  <button data-tab="log" class="on"><span>✎</span>Log</button>
+  <button data-tab="foods"><span>🥕</span>Foods</button>
+  <button data-tab="export"><span>⇩</span>Export</button>
+  <button data-tab="backup"><span>☁</span>Backup</button>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const KEY = 'nutrilog.v1';
+const UNITS = ['g', 'mg', 'µg', 'kcal', 'IU'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return ymd(d); };
+const norm = s => String(s || '').trim().toLowerCase();
+const round = (n, dp) => { const f = 10 ** dp; return Math.round(n * f) / f; };
+function parseNum(v) { const s = String(v ?? '').trim().replace(',', '.'); return s === '' ? NaN : Number(s); }
+function fmt(n) { if (!isFinite(n)) return ''; const a = Math.abs(n); return String(round(n, a >= 100 ? 0 : a >= 10 ? 1 : 2)); }
+function dateRange(from, to) { const out = []; for (let d = from; d <= to && out.length < 1000; d = addDays(d, 1)) out.push(d); return out; }
+
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600); }
+
+/* ---------- storage ---------- */
+function blank() { return { version: 1, nutrients: [{ id: 'kcal', name: 'Calories', unit: 'kcal' }], foods: [], entries: [], jokers: [], settings: { csv: 'intl' }, lastBackup: null }; }
+function migrate(d) {
+  const o = Object.assign(blank(), d || {});
+  for (const k of ['nutrients', 'foods', 'entries', 'jokers']) if (!Array.isArray(o[k])) o[k] = [];
+  if (!o.settings) o.settings = { csv: 'intl' };
+  if (!o.nutrients.some(n => n.id === 'kcal')) o.nutrients.unshift({ id: 'kcal', name: 'Calories', unit: 'kcal' });
+  return o;
+}
+function load() { try { const raw = localStorage.getItem(KEY); if (raw) return migrate(JSON.parse(raw)); } catch (e) { console.error(e); } return blank(); }
+let S = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save: ' + e.message); } }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+const foodById = id => S.foods.find(f => f.id === id);
+const nutById = id => S.nutrients.find(n => n.id === id);
+const foodByName = name => S.foods.find(f => norm(f.name) === norm(name));
+const nutByName = name => S.nutrients.find(n => norm(n.name) === norm(name));
+const nutLabel = n => `${n.name} (${n.unit})`;
+function nutOrder() { return [...S.nutrients].sort((a, b) => (a.id === 'kcal' ? -1 : b.id === 'kcal' ? 1 : a.name.localeCompare(b.name))); }
+const eatenG = e => e.grams * (e.pct ?? 100) / 100;
+function totalsFor(entries) {
+  const t = {};
+  for (const e of entries) {
+    const f = foodById(e.foodId); if (!f) continue;
+    const g = eatenG(e);
+    for (const [nid, v] of Object.entries(f.values || {})) t[nid] = (t[nid] || 0) + g * v / 100;
+  }
+  return t;
+}
+
+/* ---------- autocomplete: prefix matches first, then word starts, then anywhere ---------- */
+function rank(items, q, name) {
+  q = norm(q); const out = [];
+  for (const it of items) {
+    const n = norm(name(it)); let r;
+    if (!q) r = 3;
+    else if (n.startsWith(q)) r = 0;
+    else if (n.split(/[\s\-(),/]+/).some(w => w.startsWith(q))) r = 1;
+    else if (n.includes(q)) r = 2;
+    else continue;
+    out.push([r, n, it]);
+  }
+  out.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
+  return out.map(x => x[2]);
+}
+function hl(text, q) {
+  q = norm(q); const i = q ? text.toLowerCase().indexOf(q) : -1;
+  if (i < 0) return esc(text);
+  return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
+}
+function suggest(input, { items, label = x => x.name, sub = () => '', onPick }) {
+  const box = document.createElement('div'); box.className = 'sugg'; box.hidden = true;
+  input.insertAdjacentElement('afterend', box);
+  let shown = [], active = -1;
+  function render() {
+    shown = rank(items(), input.value, label).slice(0, 40); active = -1;
+    const exact = shown.length === 1 && norm(label(shown[0])) === norm(input.value);
+    if (!shown.length || exact || document.activeElement !== input) { box.hidden = true; return; }
+    box.innerHTML = shown.map((it, i) => `<button type="button" data-i="${i}"><span>${hl(label(it), input.value)}</span><small>${esc(sub(it))}</small></button>`).join('');
+    box.hidden = false; box.scrollTop = 0;
+  }
+  function pick(i) { const it = shown[i]; if (!it) return; input.value = label(it); box.hidden = true; onPick && onPick(it); }
+  input.addEventListener('input', render);
+  input.addEventListener('focus', render);
+  input.addEventListener('blur', () => setTimeout(() => { box.hidden = true; }, 150));
+  box.addEventListener('pointerdown', e => e.preventDefault());
+  box.addEventListener('mousedown', e => e.preventDefault());
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i); });
+  input.addEventListener('keydown', e => {
+    if (box.hidden) return;
+    const bs = box.querySelectorAll('button');
+    if (e.key === 'ArrowDown') active = Math.min(active + 1, bs.length - 1);
+    else if (e.key === 'ArrowUp') active = Math.max(active - 1, 0);
+    else if (e.key === 'Enter') { e.preventDefault(); pick(active >= 0 ? active : 0); return; }
+    else if (e.key === 'Escape') { box.hidden = true; return; }
+    else return;
+    e.preventDefault(); bs.forEach((b, i) => b.classList.toggle('on', i === active));
+    if (bs[active]) bs[active].scrollIntoView({ block: 'nearest' });
+  });
+  return { render, hide: () => { box.hidden = true; } };
+}
+
+/* ---------- tabs ---------- */
+const TITLES = { log: 'Log', foods: 'Foods', export: 'Export', backup: 'Backup' };
+let currentTab = 'log';
+function showTab(t) {
+  currentTab = t;
+  document.querySelectorAll('.tab').forEach(s => { s.hidden = s.id !== 'tab-' + t; });
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('#title').textContent = TITLES[t];
+  if (t === 'log') renderLog();
+  if (t === 'foods') { if ($('#foodEditor').hidden) renderFoods(); }
+  if (t === 'export') renderExport();
+  if (t === 'backup') renderBackup();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+/* ---------- LOG ---------- */
+let dateTouched = false;
+const logDate = $('#logDate');
+logDate.value = today();
+function setDate(d, touched = true) { logDate.value = d; dateTouched = touched && d !== today(); renderLog(); }
+logDate.addEventListener('change', () => { if (!logDate.value) logDate.value = today(); dateTouched = logDate.value !== today(); renderLog(); });
+$('#prevDay').onclick = () => setDate(addDays(logDate.value || today(), -1));
+$('#nextDay').onclick = () => setDate(addDays(logDate.value || today(), 1));
+$('#goToday').onclick = () => setDate(today(), false);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !dateTouched && logDate.value !== today()) { logDate.value = today(); renderLog(); }
+});
+
+const foodInput = $('#food');
+suggest(foodInput, {
+  items: () => S.foods,
+  sub: f => f.values && f.values.kcal != null ? `${fmt(f.values.kcal)} kcal/100 g` : '',
+  onPick: () => { $('#unknown').hidden = true; $('#grams').focus(); }
+});
+foodInput.addEventListener('input', () => { $('#unknown').hidden = true; });
+
+function addEntry() {
+  const d = logDate.value || today();
+  const name = foodInput.value.trim();
+  if (!name) { toast('Pick an ingredient first'); foodInput.focus(); return; }
+  const f = foodByName(name);
+  if (!f) {
+    const u = $('#unknown');
+    u.innerHTML = `“${esc(name)}” is not in your foods yet. <button class="linkbtn" id="createFromLog">Create it now</button>`;
+    u.hidden = false;
+    $('#createFromLog').onclick = () => { returnToLog = true; showTab('foods'); openEditor(null, name); };
+    return;
+  }
+  const g = parseNum($('#grams').value);
+  if (!(g > 0)) { toast('Enter the weight in grams'); $('#grams').focus(); return; }
+  const pRaw = $('#pct').value.trim();
+  const p = pRaw === '' ? 100 : parseNum(pRaw);
+  if (!(p > 0 && p <= 100)) { toast('Eaten % must be between 1 and 100'); $('#pct').focus(); return; }
+  S.entries.push({ id: uid(), date: d, foodId: f.id, grams: g, pct: p });
+  save();
+  foodInput.value = ''; $('#grams').value = ''; $('#pct').value = '100';
+  renderLog(); toast(`Added ${fmt(g)} g ${f.name}`);
+  foodInput.focus();
+}
+$('#addEntry').onclick = addEntry;
+$('#grams').addEventListener('keydown', e => { if (e.key === 'Enter') addEntry(); });
+$('#pct').addEventListener('keydown', e => { if (e.key === 'Enter') addEntry(); });
+
+$('#jokerToggle').onclick = () => { const f = $('#jokerForm'); f.hidden = !f.hidden; if (!f.hidden) $('#jNote').focus(); };
+$('#jAdd').onclick = () => {
+  const note = $('#jNote').value.trim();
+  const kRaw = $('#jKcal').value.trim();
+  const k = kRaw === '' ? null : parseNum(kRaw);
+  if (k !== null && !(k >= 0)) { toast('Calorie guess must be a number'); return; }
+  S.jokers.push({ id: uid(), date: logDate.value || today(), note: note || 'Ate out / not tracked', kcal: k });
+  save();
+  $('#jNote').value = ''; $('#jKcal').value = ''; $('#jokerForm').hidden = true;
+  renderLog(); toast('Joker added');
+};
+
+let editingEntry = null;
+function renderLog() {
+  const d = logDate.value || today();
+  const dt = toDate(d);
+  $('#dayName').textContent = d === today() ? 'Today' : d === addDays(today(), -1) ? 'Yesterday' : dt.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+  $('#goToday').hidden = d === today();
+  const es = S.entries.filter(e => e.date === d);
+  const js = S.jokers.filter(j => j.date === d);
+  $('#dayCount').textContent = es.length + js.length ? `(${es.length + js.length})` : '';
+  const ul = $('#entryList');
+  if (!es.length && !js.length) { ul.innerHTML = '<li class="mute">Nothing logged for this day.</li>'; }
+  else {
+    ul.innerHTML = es.map(e => {
+      const f = foodById(e.foodId);
+      const kcal = f && f.values && f.values.kcal != null ? `${fmt(eatenG(e) * f.values.kcal / 100)} kcal` : '';
+      const ed = editingEntry === e.id ? `
+        <div class="edit">
+          <div class="field"><label>Weight (g)</label><input inputmode="decimal" class="eg" value="${e.grams}"></div>
+          <div class="field"><label>Eaten %</label><input inputmode="decimal" class="ep" value="${e.pct ?? 100}"></div>
+          <button class="btn es">Save</button>
+        </div>` : '';
+      return `<li data-id="${e.id}"><div class="item">
+          <div class="main" data-act="edit"><b>${esc(f ? f.name : '(deleted food)')}</b><small>${round(e.grams, 1)} g${(e.pct ?? 100) !== 100 ? ` · ${fmt(e.pct)}% eaten` : ''} · tap to edit</small></div>
+          <span class="val">${kcal}</span>
+          <button class="x" data-act="del" aria-label="Delete">×</button>
+        </div>${ed}</li>`;
+    }).join('') + js.map(j => `<li class="joker" data-jid="${j.id}"><div class="item">
+          <div class="main"><b>🃏 ${esc(j.note)}</b><small>Joker · day is not fully tracked</small></div>
+          <span class="val">${j.kcal != null ? '~' + fmt(j.kcal) + ' kcal' : ''}</span>
+          <button class="x" data-act="jdel" aria-label="Delete joker">×</button>
+        </div></li>`).join('');
+  }
+  // totals
+  const t = totalsFor(es);
+  const jk = js.reduce((s, j) => s + (j.kcal || 0), 0);
+  const rows = nutOrder().filter(n => t[n.id]).map(n => `<tr><td>${esc(nutLabel(n))}</td><td>${fmt(t[n.id])}</td></tr>`);
+  let html = rows.length ? `<table class="kv">${rows.join('')}</table>` : '<p class="mute" style="margin:0">No values yet.</p>';
+  if (js.length) html += `<p class="hint">🃏 Joker day${jk ? `: about ${fmt(jk)} kcal extra, so roughly ${fmt((t.kcal || 0) + jk)} kcal in total` : ': totals are incomplete'}.</p>`;
+  $('#dayTotals').innerHTML = html;
+}
+$('#entryList').addEventListener('click', e => {
+  const li = e.target.closest('li'); if (!li) return;
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'del') {
+    const en = S.entries.find(x => x.id === li.dataset.id); const f = en && foodById(en.foodId);
+    if (confirm(`Delete ${fmt(en.grams)} g ${f ? f.name : ''}?`)) { S.entries = S.entries.filter(x => x.id !== li.dataset.id); save(); renderLog(); }
+  } else if (act === 'jdel') {
+    if (confirm('Delete this joker?')) { S.jokers = S.jokers.filter(x => x.id !== li.dataset.jid); save(); renderLog(); }
+  } else if (act === 'edit') {
+    editingEntry = editingEntry === li.dataset.id ? null : li.dataset.id; renderLog();
+  } else if (e.target.closest('.es')) {
+    const en = S.entries.find(x => x.id === li.dataset.id);
+    const g = parseNum(li.querySelector('.eg').value), p = parseNum(li.querySelector('.ep').value);
+    if (!(g > 0)) { toast('Enter the weight in grams'); return; }
+    if (!(p > 0 && p <= 100)) { toast('Eaten % must be between 1 and 100'); return; }
+    en.grams = g; en.pct = p; editingEntry = null; save(); renderLog(); toast('Saved');
+  }
+});
+
+/* ---------- FOODS ---------- */
+let returnToLog = false;
+let editingFood = null; // food id or null for new
+$('#foodSearch').addEventListener('input', renderFoods);
+$('#newFood').onclick = () => openEditor(null, $('#foodSearch').value.trim());
+
+function renderFoods() {
+  const q = $('#foodSearch').value;
+  const list = rank(S.foods, q, f => f.name);
+  const uses = {}; for (const e of S.entries) uses[e.foodId] = (uses[e.foodId] || 0) + 1;
+  $('#foodList').innerHTML = list.length ? list.map(f => {
+    const n = Object.keys(f.values || {}).length;
+    return `<li data-id="${f.id}"><div class="item"><div class="main"><b>${hl(f.name, q)}</b><small>${n} value${n === 1 ? '' : 's'} · logged ${uses[f.id] || 0}×</small></div>
+      <span class="val">${f.values && f.values.kcal != null ? fmt(f.values.kcal) + ' kcal' : ''}</span></div></li>`;
+  }).join('') : `<li class="mute">${S.foods.length ? 'No match.' : 'No foods yet. Add your first one.'}</li>`;
+  // nutrients
+  const usedIn = {}; for (const f of S.foods) for (const k of Object.keys(f.values || {})) usedIn[k] = (usedIn[k] || 0) + 1;
+  $('#nutCount').textContent = S.nutrients.length;
+  $('#nutList').innerHTML = nutOrder().map(n => `<li data-nid="${n.id}"><div class="item"><div class="main"><b>${esc(nutLabel(n))}</b><small>in ${usedIn[n.id] || 0} food${usedIn[n.id] === 1 ? '' : 's'}</small></div>
+    <button class="btn ghost" style="width:auto;padding:8px 12px" data-act="nedit">Edit</button>
+    ${n.id === 'kcal' ? '' : '<button class="x" data-act="ndel" aria-label="Delete nutrient">×</button>'}</div></li>`).join('');
+}
+$('#foodList').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) openEditor(li.dataset.id); });
+$('#nutList').addEventListener('click', e => {
+  const li = e.target.closest('li[data-nid]'); if (!li) return;
+  const n = nutById(li.dataset.nid); const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'nedit') {
+    const name = prompt('Nutrient name', n.name); if (name === null) return;
+    const nn = name.trim(); if (!nn) return;
+    const other = nutByName(nn); if (other && other.id !== n.id) { toast('That name already exists'); return; }
+    const unit = prompt(`Unit (${UNITS.join(', ')}). Changing the unit does NOT convert existing values.`, n.unit); if (unit === null) return;
+    n.name = nn; n.unit = unit.trim() || n.unit; save(); renderFoods();
+  } else if (act === 'ndel') {
+    const cnt = S.foods.filter(f => f.values && f.values[n.id] != null).length;
+    if (!confirm(cnt ? `Delete ${n.name}? Its values will be removed from ${cnt} food(s).` : `Delete ${n.name}?`)) return;
+    S.nutrients = S.nutrients.filter(x => x.id !== n.id);
+    for (const f of S.foods) if (f.values) delete f.values[n.id];
+    save(); renderFoods();
+  }
+});
+
+function makeNutRow(nut, value) {
+  const row = document.createElement('div'); row.className = 'nrow';
+  row.innerHTML = `<div class="field nn"><input class="nname" placeholder="Nutrient" autocomplete="off" aria-label="Nutrient name"></div>
+    <div class="field nv"><input class="nval" inputmode="decimal" placeholder="—" autocomplete="off" aria-label="Value per 100 g"></div>
+    <div class="nu"></div>`;
+  const nameIn = row.querySelector('.nname'), valIn = row.querySelector('.nval'), unitBox = row.querySelector('.nu');
+  if (nut) { nameIn.value = nut.name; }
+  if (value != null) valIn.value = value;
+  if (nut) { nameIn.readOnly = true; nameIn.tabIndex = -1; nameIn.style.background = 'transparent'; nameIn.style.border = '0'; nameIn.style.paddingLeft = '0'; }
+  function updateUnit() {
+    const n = nutByName(nameIn.value);
+    if (n || !nameIn.value.trim()) { unitBox.textContent = n ? n.unit : ''; }
+    else if (!unitBox.querySelector('select')) { unitBox.innerHTML = `<select class="nunit" aria-label="Unit">${UNITS.map(u => `<option>${u}</option>`).join('')}</select>`; unitBox.querySelector('select').value = 'mg'; }
+  }
+  if (!nut) {
+    suggest(nameIn, { items: () => S.nutrients, sub: n => n.unit, onPick: () => { updateUnit(); valIn.focus(); } });
+    nameIn.addEventListener('input', updateUnit);
+  }
+  updateUnit();
+  row._get = () => ({ name: nameIn.value.trim(), value: valIn.value.trim(), unit: unitBox.querySelector('select')?.value });
+  return row;
+}
+
+function openEditor(id, presetName = '') {
+  editingFood = id;
+  const f = id ? foodById(id) : null;
+  $('#feTitle').textContent = f ? 'Edit food' : 'New food';
+  $('#fName').value = f ? f.name : presetName;
+  $('#fDelete').hidden = !f;
+  const box = $('#nrows'); box.innerHTML = '';
+  // one row per known nutrient, so you just fill in numbers
+  for (const n of nutOrder()) box.appendChild(makeNutRow(n, f && f.values && f.values[n.id] != null ? f.values[n.id] : null));
+  $('#foodListView').hidden = true; $('#foodEditor').hidden = false;
+  window.scrollTo(0, 0);
+  if (!f) $('#fName').focus();
+}
+function closeEditor() {
+  $('#foodEditor').hidden = true; $('#foodListView').hidden = false; editingFood = null;
+  if (returnToLog) { returnToLog = false; showTab('log'); } else renderFoods();
+}
+$('#addNutRow').onclick = () => { const r = makeNutRow(null, null); $('#nrows').appendChild(r); r.querySelector('.nname').focus(); };
+$('#fCancel').onclick = closeEditor;
+$('#fSave').onclick = () => {
+  const name = $('#fName').value.trim();
+  if (!name) { toast('Give the food a name'); $('#fName').focus(); return; }
+  const other = foodByName(name);
+  if (other && other.id !== editingFood) { toast('A food with this name already exists'); return; }
+  const values = {}, newNuts = [], seen = new Set();
+  for (const row of $('#nrows').children) {
+    const r = row._get();
+    if (!r.name && !r.value) continue;
+    if (!r.name) { toast('A value has no nutrient name'); return; }
+    let n = nutByName(r.name) || newNuts.find(x => norm(x.name) === norm(r.name));
+    if (!n) { n = { id: uid(), name: r.name, unit: r.unit || 'mg' }; newNuts.push(n); }
+    if (seen.has(n.id)) { toast(`${r.name} is listed twice`); return; }
+    seen.add(n.id);
+    if (r.value === '') continue;
+    const v = parseNum(r.value);
+    if (!(v >= 0)) { toast(`“${r.value}” is not a valid number for ${r.name}`); return; }
+    values[n.id] = v;
+  }
+  S.nutrients.push(...newNuts);
+  let f;
+  if (editingFood) { f = foodById(editingFood); f.name = name; f.values = values; }
+  else { f = { id: uid(), name, values }; S.foods.push(f); }
+  save(); toast(`Saved ${name}`);
+  const back = returnToLog;
+  closeEditor();
+  if (back) { foodInput.value = f.name; $('#unknown').hidden = true; $('#grams').focus(); }
+};
+$('#fDelete').onclick = () => {
+  const f = foodById(editingFood); if (!f) return;
+  const n = S.entries.filter(e => e.foodId === f.id).length;
+  if (n) { alert(`${f.name} is used in ${n} log entr${n === 1 ? 'y' : 'ies'}, so it can't be deleted. Delete those entries first, or just rename it.`); return; }
+  if (!confirm(`Delete ${f.name}?`)) return;
+  S.foods = S.foods.filter(x => x.id !== f.id); save(); closeEditor();
+};
+
+/* ---------- EXPORT ---------- */
+let exKind = 'A';
+$('#exTo').value = today(); $('#exFrom').value = addDays(today(), -6);
+$('#csvStyle').value = S.settings.csv || 'intl';
+$('#csvStyle').onchange = () => { S.settings.csv = $('#csvStyle').value; save(); };
+['#exFrom', '#exTo'].forEach(s => $(s).addEventListener('change', renderExport));
+document.querySelectorAll('[data-range]').forEach(b => b.onclick = () => {
+  const t = today(), r = b.dataset.range;
+  if (r === '7') { $('#exFrom').value = addDays(t, -6); $('#exTo').value = t; }
+  else if (r === '30') { $('#exFrom').value = addDays(t, -29); $('#exTo').value = t; }
+  else if (r === 'month') { $('#exFrom').value = t.slice(0, 8) + '01'; $('#exTo').value = t; }
+  else if (r === 'lastmonth') { const d = toDate(t.slice(0, 8) + '01'); d.setDate(0); const last = ymd(d); $('#exFrom').value = last.slice(0, 8) + '01'; $('#exTo').value = last; }
+  renderExport();
+});
+document.querySelectorAll('#exKind button').forEach(b => b.onclick = () => {
+  exKind = b.dataset.k; document.querySelectorAll('#exKind button').forEach(x => x.classList.toggle('on', x === b)); renderExport();
+});
+function getRange() {
+  let f = $('#exFrom').value || today(), t = $('#exTo').value || today();
+  if (f > t) [f, t] = [t, f];
+  return [f, t];
+}
+function tableA(from, to) {
+  const dates = dateRange(from, to);
+  const es = S.entries.filter(e => e.date >= from && e.date <= to);
+  const js = S.jokers.filter(j => j.date >= from && j.date <= to);
+  const foods = [...new Set(es.map(e => e.foodId))].map(foodById).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+  const rows = [['Ingredient (g eaten, raw)', ...dates, 'Total']];
+  for (const f of foods) {
+    let tot = 0;
+    const cells = dates.map(d => { const g = es.filter(e => e.date === d && e.foodId === f.id).reduce((s, e) => s + eatenG(e), 0); tot += g; return g ? round(g, 1) : ''; });
+    rows.push([f.name, ...cells, round(tot, 1)]);
+  }
+  if (js.length) rows.push(['🃏 Joker (ate out / not tracked)', ...dates.map(d => js.filter(j => j.date === d).map(j => j.note).join('; ')), '']);
+  return rows;
+}
+function tableB(from, to) {
+  const dates = dateRange(from, to);
+  const es = S.entries.filter(e => e.date >= from && e.date <= to);
+  const js = S.jokers.filter(j => j.date >= from && j.date <= to);
+  const per = dates.map(d => totalsFor(es.filter(e => e.date === d)));
+  const rows = [['Nutrient (unit)', ...dates, 'Total']];
+  for (const n of nutOrder()) {
+    if (!per.some(t => t[n.id])) continue;
+    const tot = per.reduce((s, t) => s + (t[n.id] || 0), 0);
+    rows.push([nutLabel(n), ...per.map(t => t[n.id] ? round(t[n.id], 2) : ''), round(tot, 2)]);
+  }
+  if (js.length) {
+    const jk = dates.map(d => js.filter(j => j.date === d).reduce((s, j) => s + (j.kcal || 0), 0));
+    rows.push(['🃏 Joker calorie guess (kcal)', ...jk.map(v => v ? round(v, 0) : ''), round(jk.reduce((a, b) => a + b, 0), 0)]);
+    const all = per.map((t, i) => (t.kcal || 0) + jk[i]);
+    rows.push(['Calories incl. joker (kcal)', ...all.map(v => v ? round(v, 0) : ''), round(all.reduce((a, b) => a + b, 0), 0)]);
+    rows.push(['🃏 Joker note', ...dates.map(d => js.filter(j => j.date === d).map(j => j.note).join('; ')), '']);
+  }
+  return rows;
+}
+function renderExport() {
+  const [f, t] = getRange();
+  const rows = exKind === 'A' ? tableA(f, t) : tableB(f, t);
+  if (rows.length === 1) { $('#exPreview').innerHTML = '<p class="mute" style="padding:12px;margin:0">Nothing logged in this period.</p>'; return; }
+  const head = rows[0].map((h, i) => `<th>${i > 0 && i < rows[0].length - 1 ? esc(h.slice(5)) : esc(h)}</th>`).join('');
+  const body = rows.slice(1).map(r => '<tr>' + r.map((c, i) => i === 0 ? `<td>${esc(c)}</td>` : `<td${typeof c === 'string' && c ? ' class="txt"' : ''}>${typeof c === 'number' ? fmt(c) : esc(c)}</td>`).join('') + '</tr>').join('');
+  const w = $('#exPreview'); w.innerHTML = `<table class="tbl"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`; w.scrollLeft = w.scrollWidth;
+}
+function toCSV(rows) {
+  const eu = S.settings.csv === 'eu', sep = eu ? ';' : ',';
+  return '﻿' + rows.map(r => r.map(c => {
+    if (typeof c === 'number') { const s = String(c); return eu ? s.replace('.', ',') : s; }
+    c = String(c ?? '');
+    return /[",;\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
+  }).join(sep)).join('\r\n') + '\r\n';
+}
+const isTouch = () => matchMedia('(pointer:coarse)').matches;
+async function deliver(blob, filename) {
+  const file = new File([blob], filename, { type: blob.type });
+  if (isTouch() && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: filename }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; /* otherwise fall back to download */ }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+  return true;
+}
+$('#exCsv').onclick = () => {
+  const [f, t] = getRange();
+  const rows = exKind === 'A' ? tableA(f, t) : tableB(f, t);
+  deliver(new Blob([toCSV(rows)], { type: 'text/csv' }), `nutrition-${exKind === 'A' ? 'A-ingredients' : 'B-nutrients'}_${f}_${t}.csv`);
+};
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('Could not load the Excel library')); document.head.appendChild(s); });
+}
+$('#exXlsx').onclick = async () => {
+  const btn = $('#exXlsx'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'Preparing…';
+  try {
+    await loadXLSX();
+    const [f, t] = getRange();
+    const wb = XLSX.utils.book_new();
+    for (const [rows, name] of [[tableA(f, t), 'A Ingredients (g)'], [tableB(f, t), 'B Nutrients']]) {
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = rows[0].map((_, i) => ({ wch: i === 0 ? 34 : 11 }));
+      XLSX.utils.book_append_sheet(wb, ws, name);
+    }
+    const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    await deliver(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `nutrition_${f}_${t}.xlsx`);
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; btn.textContent = old; }
+};
+
+/* ---------- BACKUP ---------- */
+function renderBackup() {
+  const days = new Set(S.entries.map(e => e.date)).size;
+  const lb = S.lastBackup ? new Date(S.lastBackup) : null;
+  $('#stats').innerHTML = [
+    ['Foods', S.foods.length], ['Nutrients', S.nutrients.length], ['Log entries', S.entries.length],
+    ['Days logged', days], ['Jokers', S.jokers.length],
+    ['Last backup', lb ? lb.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'never']
+  ].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
+  const age = lb ? (Date.now() - lb) / 864e5 : Infinity;
+  const nag = $('#backupNag');
+  if (S.entries.length && age > 7) { nag.textContent = lb ? `Last backup was ${Math.floor(age)} days ago. Time for a new one.` : 'You have no backup yet. Make one now.'; nag.hidden = false; }
+  else nag.hidden = true;
+}
+$('#doBackup').onclick = async () => {
+  const payload = { app: 'nutrilog', format: 1, exportedAt: new Date().toISOString(), data: S };
+  const ok = await deliver(new Blob([JSON.stringify(payload, null, 1)], { type: 'application/json' }), `nutrition-backup-${today()}.json`);
+  if (ok) { S.lastBackup = new Date().toISOString(); save(); renderBackup(); toast('Backup file created'); }
+};
+$('#doRestore').onclick = () => $('#restoreFile').click();
+$('#restoreFile').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const j = JSON.parse(await file.text());
+    const d = j && j.app === 'nutrilog' ? j.data : j;
+    if (!d || !Array.isArray(d.foods) || !Array.isArray(d.entries) || !Array.isArray(d.nutrients)) throw new Error('This is not a NutriLog backup file');
+    const when = j.exportedAt ? new Date(j.exportedAt).toLocaleDateString() : 'unknown date';
+    if (!confirm(`Replace the data on this device (${S.foods.length} foods, ${S.entries.length} entries) with the backup from ${when} (${d.foods.length} foods, ${d.entries.length} entries)?`)) return;
+    const keepBackupDate = j.exportedAt || d.lastBackup || null;
+    S = migrate(d); S.lastBackup = keepBackupDate; save();
+    $('#csvStyle').value = S.settings.csv || 'intl';
+    renderBackup(); toast('Restored');
+  } catch (err) { toast('Restore failed: ' + err.message); }
+  finally { e.target.value = ''; }
+};
+
+/* ---------- start ---------- */
+renderLog();
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
