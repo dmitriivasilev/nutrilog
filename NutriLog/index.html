@@ -88,6 +88,8 @@ details summary{cursor:pointer;font-weight:600}
 .brow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .brow .field{margin:0}
 .brow .bf{flex:2.2}.brow .bg{flex:1}
+.chips.quick{margin:-2px 0 10px}
+.chips.quick button{font-size:13px;padding:5px 10px}
 .hrow{display:flex;justify-content:space-between;align-items:baseline}
 .hrow .linkbtn{font-size:14px;font-weight:400;padding:0}
 .hint{font-size:13px;color:var(--mute);margin:8px 0 0}
@@ -120,6 +122,10 @@ i.sw.m0{background:var(--m0)}i.sw.m1{background:var(--m1)}i.sw.m2{background:var
 i.sw.lv1{background:var(--l1)}i.sw.lv2{background:var(--l2)}i.sw.lv3{background:var(--l3)}
 .chart .wline{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:6 4;stroke-linecap:round;stroke-linejoin:round}
 .chart .wdot{fill:var(--ink);stroke:var(--card);stroke-width:1.5}
+.chart .wavg{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;opacity:.85}
+i.sw.wa{width:14px;height:3px;border-radius:2px;background:var(--acc);vertical-align:3px}
+.chart .tgt{stroke:var(--warn);stroke-width:1.5}
+.chart .tgtl{fill:var(--mute);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
 i.sw.wl{width:16px;height:0;border-top:2px dashed var(--ink);border-radius:0;background:none;vertical-align:3px}
 .lrow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .lrow>span{flex:none;width:62px;font-size:14px;color:var(--mute)}
@@ -157,6 +163,7 @@ i.sw.ln{width:14px;height:2px;border-radius:1px;background:var(--ink);vertical-a
 
   <div class="card">
     <div class="field"><label for="food">Ingredient</label><input id="food" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Start typing…"></div>
+    <div class="chips quick" id="quickFoods"></div>
     <div class="row">
       <div class="field"><label for="grams">Weight used (g, raw)</label><input id="grams" inputmode="decimal" autocomplete="off" placeholder="0"></div>
       <div class="field" style="flex:.6"><label for="pct">Eaten %</label><input id="pct" inputmode="decimal" autocomplete="off" value="100"></div>
@@ -178,8 +185,13 @@ i.sw.ln{width:14px;height:2px;border-radius:1px;background:var(--ink);vertical-a
   </div>
 
   <div class="card">
-    <h2>Day totals</h2>
+    <h2 class="hrow"><span>Day totals</span><button class="linkbtn" id="editTargets">Set targets</button></h2>
     <div id="dayTotals"></div>
+    <div id="targetEditor" hidden>
+      <p class="hint" style="margin:0 0 10px">Daily target per nutrient. Leave empty for none.</p>
+      <div id="targetRows"></div>
+      <div class="row"><button class="btn ghost" id="tCancel">Cancel</button><button class="btn" id="tSave">Save targets</button></div>
+    </div>
   </div>
 
   <div class="card" id="bodyCard">
@@ -546,6 +558,7 @@ function renderLog() {
   const nRows = plain.length + portions.length + js.length;
   $('#dayCount').textContent = nRows ? `(${nRows})` : '';
   renderBatches();
+  renderQuickFoods();
   $('#clearDay').hidden = !es.length && !js.length && !S.body[d];
   renderBody(d);
   const ul = $('#entryList');
@@ -587,7 +600,12 @@ function renderLog() {
   // totals
   const t = totalsFor(es);
   const jk = js.reduce((s, j) => s + (j.kcal || 0), 0);
-  const rows = nutOrder().filter(n => t[n.id]).map(n => `<tr><td>${esc(nutLabel(n))}</td><td>${fmt(t[n.id])}</td></tr>`);
+  const T = targets();
+  const rows = nutOrder().filter(n => t[n.id] || T[n.id]).map(n => {
+    const v = t[n.id] || 0, g = T[n.id];
+    if (!g) return `<tr><td>${esc(nutLabel(n))}</td><td>${fmt(v)}</td></tr>`;
+    return `<tr><td>${esc(nutLabel(n))}<div class="bar"><i style="width:${Math.min(100, v / g * 100)}%"></i></div></td><td>${fmt(v)} <span class="mute">/ ${fmt(g)}</span></td></tr>`;
+  });
   let html = rows.length ? `<table class="kv">${rows.join('')}</table>` : '<p class="mute" style="margin:0">No values yet.</p>';
   if (js.length) html += `<p class="hint">🃏 Joker day${jk ? `: about ${fmt(jk)} kcal extra, so roughly ${fmt((t.kcal || 0) + jk)} kcal in total` : ': totals are incomplete'}.</p>`;
   $('#dayTotals').innerHTML = html;
@@ -628,6 +646,50 @@ $('#entryList').addEventListener('click', e => {
     en.grams = g; en.pct = p; editingEntry = null; save(); renderLog(); toast('Saved');
   }
 });
+
+// quick buttons: the most-used foods of the last 45 days (all time if none)
+function renderQuickFoods() {
+  const since = addDays(today(), -45), cnt = {}, last = {};
+  let recent = S.entries.filter(e => !e.portionId && e.date >= since);
+  if (!recent.length) recent = S.entries.filter(e => !e.portionId);
+  for (const e of recent) { cnt[e.foodId] = (cnt[e.foodId] || 0) + 1; if (!(last[e.foodId] > e.date)) last[e.foodId] = e.date; }
+  const top = Object.keys(cnt).map(foodById).filter(Boolean)
+    .sort((a, b) => cnt[b.id] - cnt[a.id] || (last[b.id] > last[a.id] ? 1 : -1)).slice(0, 8);
+  $('#quickFoods').hidden = !top.length;
+  $('#quickFoods').innerHTML = top.map(f => `<button data-fid="${f.id}">${esc(f.name)}</button>`).join('');
+}
+$('#quickFoods').addEventListener('click', e => {
+  const b = e.target.closest('button[data-fid]'); if (!b) return;
+  const f = foodById(b.dataset.fid); if (!f) return;
+  foodInput.value = f.name; $('#unknown').hidden = true; $('#grams').focus();
+});
+
+// daily targets: { nutrientId: amount per day }
+function targets() {
+  const T = S.settings.targets;
+  return T && typeof T === 'object' ? T : (S.settings.targets = {});
+}
+$('#editTargets').onclick = () => {
+  const ed = $('#targetEditor');
+  if (!ed.hidden) { ed.hidden = true; $('#dayTotals').hidden = false; return; }
+  const T = targets();
+  $('#targetRows').innerHTML = nutOrder().map(n => `<div class="nrow"><div class="field nn">${esc(n.name)}</div>
+    <div class="field nv"><input data-nid="${n.id}" inputmode="decimal" autocomplete="off" placeholder="—" value="${T[n.id] ?? ''}" aria-label="Daily target for ${esc(n.name)}"></div>
+    <div class="nu">${esc(n.unit)}</div></div>`).join('');
+  ed.hidden = false; $('#dayTotals').hidden = true;
+};
+$('#tCancel').onclick = () => { $('#targetEditor').hidden = true; $('#dayTotals').hidden = false; };
+$('#tSave').onclick = () => {
+  const T = {};
+  for (const inp of $('#targetRows').querySelectorAll('input')) {
+    const raw = inp.value.trim(); if (raw === '') continue;
+    const v = parseNum(raw), n = nutById(inp.dataset.nid);
+    if (!(v > 0)) { toast(`“${raw}” is not a valid target for ${n.name}`); inp.focus(); return; }
+    T[n.id] = v;
+  }
+  S.settings.targets = T; save();
+  $('#targetEditor').hidden = true; $('#dayTotals').hidden = false; renderLog(); toast('Targets saved');
+};
 
 /* ---------- BATCHES ----------
    A batch is something cooked once and eaten over several days (stew, cake).
@@ -863,6 +925,7 @@ $('#nutList').addEventListener('click', e => {
     const cnt = S.foods.filter(f => f.values && f.values[n.id] != null).length;
     if (!confirm(cnt ? `Delete ${n.name}? Its values will be removed from ${cnt} food(s).` : `Delete ${n.name}?`)) return;
     S.nutrients = S.nutrients.filter(x => x.id !== n.id);
+    if (S.settings.targets) delete S.settings.targets[n.id];
     for (const f of S.foods) if (f.values) delete f.values[n.id];
     save(); renderFoods();
   }
@@ -1233,6 +1296,10 @@ function buildChart(labels, W, panels, xTitle, aria, jokers) {
       s += `<text class="axt" transform="translate(11 ${(p.top + p.bottom) / 2}) rotate(-90)" text-anchor="middle">${esc(p.title)}</text>`;
     } else s += `<text class="ax" x="${padL - 6}" y="${(p.top + p.bottom) / 2}" dy=".35em" text-anchor="end">${esc(p.title)}</text>`;
     s += p.draw(p);
+    if (p.target) { // daily target: thin line with a label at the right end
+      const yy = Math.round(p.y(p.target)) + 0.5;
+      s += `<line class="tgt" x1="${padL}" x2="${W - padR}" y1="${yy}" y2="${yy}"/><text class="ax tgtl" x="${W - padR}" y="${yy - 4}" text-anchor="end">target ${fmt(p.target)}</text>`;
+    }
     y = p.bottom + gap;
   }
   const bottom = y - gap;
@@ -1313,7 +1380,7 @@ function macroCard(B, daily, dates, unit, W, labels) {
   const anyJk = P.some(d => d && d.jk > 0);
   const totals = P.map(d => d ? d.total : null);
   const panels = [{
-    h: 170, axis: axisFor(totals, true, 2000), title: 'kcal / day', draw: p => {
+    h: 170, axis: axisFor([...totals, targets().kcal ?? null], true, 2000), title: 'kcal / day', target: targets().kcal, draw: p => {
       let s = anyJk ? '<defs><pattern id="jkh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="jkbg" width="6" height="6"/><line class="jkln" x1="1" y1="0" x2="1" y2="6"/></pattern></defs>' : '';
       for (const run of runs(P)) {
         let base = run.map(() => 0);
@@ -1341,9 +1408,12 @@ function macroCard(B, daily, dates, unit, W, labels) {
   const act = B.map(b => b.body.activity ?? null), showAct = hasBody('activity');
   if (showAct) panels.push({ h: 12, title: 'Activity', draw: strip(act) });
   const wt = B.map(b => b.body.weight ?? null), showW = hasBody('weight');
+  // day view: rolling 7-day average of the measured weights, up to the last weigh-in
+  const lastW = lastWeighIn();
+  const avg7 = unit === 'day' && showW ? B.map(b => weightAvg7(b.key, lastW)) : B.map(() => null);
   if (showW) panels.push({
-    h: 80, axis: axisFor(wt.some(v => v != null) ? wt : allBody('weight'), false), title: 'kg',
-    draw: p => linePath(p, wt, 'wline', true) + dots(p, wt, wt.map((v, i) => v == null ? -1 : i).filter(i => i >= 0 && p.slot >= 6), 'wdot', 3)
+    h: 80, axis: axisFor(wt.some(v => v != null) ? [...wt, ...avg7] : allBody('weight'), false), title: 'kg',
+    draw: p => linePath(p, avg7, 'wavg', false) + linePath(p, wt, 'wline', true) + dots(p, wt, wt.map((v, i) => v == null ? -1 : i).filter(i => i >= 0 && p.slot >= 6), 'wdot', 3)
   });
   const F = buildChart(labels, W, panels, UNIT_TITLE[unit], 'Calories per day split by carbs, protein and fat, with activity and body weight', B.map(b => b.jdays));
 
@@ -1353,7 +1423,7 @@ function macroCard(B, daily, dates, unit, W, labels) {
   let legend = MACROS.map((m, j) => `<span><i class="sw m${j}"></i>${m.label}${eTot ? ' ' + pct(eSum[j] / eTot) : ''}</span>`).join('');
   if (anyJk) legend += '<span><i class="sw jkb"></i>Joker guess</span>';
   legend += '<span><i class="sw ln"></i>Calories</span>';
-  if (showW) legend += '<span><i class="sw wl"></i>Weight</span>';
+  if (showW) legend += '<span><i class="sw wl"></i>Weight</span>' + (avg7.some(v => v != null) ? '<span><i class="sw wa"></i>7-day avg</span>' : '');
   if (showAct) legend += `<span class="mute">Activity:</span>${levelLegend}`;
   const missing = MACROS.filter((m, j) => !nuts[j]).map(m => '“' + m.label + '”');
   const miss = missing.length ? `<p class="hint">No nutrient named ${missing.join(' or ')} yet. Add it in Foods to include it in the split.</p>` : '';
@@ -1368,6 +1438,10 @@ function macroCard(B, daily, dates, unit, W, labels) {
         if (d.jk > 0) h += `<br><i class="sw jkb"></i>Joker guess ~${fmt(d.jk)} kcal`;
       } else h += '<span class="mute">no food data</span>';
       if (b.body.weight != null) h += `<br>Weight ${bodyVal(b, 'weight', unit, 'kg')}`;
+      if (avg7[i] != null) {
+        const prev = weightAvg7(addDays(b.key, -7), lastW), rate = prev != null ? avg7[i] - prev : null;
+        h += `<br><i class="sw wa"></i>7-day avg ${fmt(avg7[i])} kg${rate != null ? ` · ${rate > 0 ? '+' : rate < 0 ? '−' : '±'}${fmt(Math.abs(rate))} kg/week` : ''}`;
+      }
       if (b.body.activity != null) h += `<br>Activity: ${levelVal(b, 'activity', unit)}`;
       return h + foodFoot(b, unit, true);
     }
@@ -1377,6 +1451,12 @@ function macroCard(B, daily, dates, unit, W, labels) {
   return card('macro', 'Calories &amp; macro split', sub, legend, F, miss);
 }
 
+const lastWeighIn = () => Object.keys(S.body).reduce((m, k) => S.body[k].weight != null && k > m ? k : m, '');
+function weightAvg7(d, last = lastWeighIn()) {
+  if (!last || d > last) return null;
+  const v = []; for (let k = 0; k < 7; k++) { const r = S.body[addDays(d, -k)]; if (r && r.weight != null) v.push(r.weight); }
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
 function bodyLineCard(m, B, dates, unit, W, labels) {
   const vals = B.map(b => b.body[m.key] ?? null);
   const F = buildChart(labels, W, [{
@@ -1403,7 +1483,7 @@ function ratingsCard(B, unit, W, labels) {
 function nutrientCard(n, B, daily, unit, W, labels) {
   const vals = B.map(b => b.t ? (b.t[n.id] || 0) : null);
   const F = buildChart(labels, W, [{
-    h: 110, axis: axisFor(vals, true), title: `${n.unit} / day`, draw: p => {
+    h: 110, axis: axisFor([...vals, targets()[n.id] ?? null], true), title: `${n.unit} / day`, target: targets()[n.id], draw: p => {
       let s = linePath(p, vals, 'nline', false);
       for (const run of runs(vals)) s += dots(p, vals, run.filter(i => (unit !== 'day' || B[i].real) && (run.length === 1 || p.slot >= 14)), 'ndot', 4);
       return s;
