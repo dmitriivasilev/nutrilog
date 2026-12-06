@@ -20,7 +20,9 @@ or account. Your data stays on your phone.
 - **Batches.** Cook once (a stew, a cake) and eat it over several days. Each
   time, log the % of the whole batch you ate. A batch disappears when it's
   finished, or you can throw away the rest. If you edit the recipe later, the
-  portions you already logged update to match.
+  portions you already logged update to match. The app remembers each dish:
+  when you cook it again, tap it under **Cook again** (or type its name) to fill
+  in last time's ingredients and weights.
 - **Jokers.** For a meal out or anything you didn't weigh: a note and an
   optional calorie guess. The day is marked as not fully tracked.
 - **Your own food database.** Values per 100 g raw, with any nutrients you want
@@ -109,6 +111,7 @@ All state is one JSON object in `localStorage` under the key `nutrilog.v1`:
   jokers:    [{ id, date, note, kcal }],
   body:      { 'YYYY-MM-DD': { weight, waist, sleep, rhr, activity, energy, hunger, mood } },
   batches:   [{ id, name, date, items: [{ foodId, grams }], closed }],
+  recipes:   [{ id, name, items: [{ foodId, grams }], last }],  // latest version of each dish
   settings:  { csv, targets, trendNuts, trendHide, trendUnit },
   lastBackup
 }

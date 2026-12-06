@@ -90,6 +90,9 @@ details summary{cursor:pointer;font-weight:600}
 .brow .bf{flex:2.2}.brow .bg{flex:1}
 .chips.quick{margin:-2px 0 10px}
 .chips.quick button{font-size:13px;padding:5px 10px}
+.rchip{display:inline-flex}
+.rchip button:first-child{border-radius:999px 0 0 999px;border-right:0;padding-right:6px}
+.chips .rchip button.rx{border-radius:0 999px 999px 0;padding:5px 9px 5px 6px;color:var(--mute)}
 .hrow{display:flex;justify-content:space-between;align-items:baseline}
 .hrow .linkbtn{font-size:14px;font-weight:400;padding:0}
 .hint{font-size:13px;color:var(--mute);margin:8px 0 0}
@@ -216,6 +219,7 @@ i.sw.ln{width:14px;height:2px;border-radius:1px;background:var(--ink);vertical-a
   <div class="card">
     <h2 id="beTitle">New batch</h2>
     <div class="field"><label for="bName">Name</label><input id="bName" placeholder="e.g. Lentil stew" autocomplete="off"></div>
+    <div id="bAgainWrap" hidden><label>Cook again (fills in last time's ingredients)</label><div class="chips quick" id="bAgain"></div></div>
     <div class="field"><label for="bDate">Cooked on</label><input type="date" id="bDate"></div>
     <label>Ingredients (raw weight in g)</label>
     <div id="bItems"></div>
@@ -331,7 +335,7 @@ i.sw.ln{width:14px;height:2px;border-radius:1px;background:var(--ink);vertical-a
   </div>
   <div class="card">
     <h2>Delete log entries</h2>
-    <p class="mute" style="margin-top:0;font-size:14px">Removes all entries, jokers, body records and batches cooked in a period, e.g. test data. Your foods and nutrients are kept.</p>
+    <p class="mute" style="margin-top:0;font-size:14px">Removes all entries, jokers, body records and batches cooked in a period, e.g. test data. Your foods, nutrients and remembered recipes are kept.</p>
     <div class="row">
       <div class="field"><label for="delFrom">From</label><input type="date" id="delFrom"></div>
       <div class="field"><label for="delTo">To</label><input type="date" id="delTo"></div>
@@ -390,10 +394,20 @@ function blank() { return { version: 1, nutrients: [{ id: 'kcal', name: 'Calorie
 function migrate(d) {
   const o = Object.assign(blank(), d || {});
   for (const k of ['nutrients', 'foods', 'entries', 'jokers', 'batches']) if (!Array.isArray(o[k])) o[k] = [];
+  if (!Array.isArray(o.recipes)) { // remembered dishes: seed from batches cooked before this existed
+    o.recipes = [];
+    for (const b of [...o.batches].sort((x, y) => x.date < y.date ? -1 : 1)) rememberRecipe(b, o);
+  }
   if (!o.settings) o.settings = { csv: 'intl' };
   if (!o.body || typeof o.body !== 'object' || Array.isArray(o.body)) o.body = {};
   if (!o.nutrients.some(n => n.id === 'kcal')) o.nutrients.unshift({ id: 'kcal', name: 'Calories', unit: 'kcal' });
   return o;
+}
+function rememberRecipe(b, st = S) { // keep the latest ingredient list per dish name
+  const key = norm(b.name); if (!key || !b.items || !b.items.length) return;
+  const r = st.recipes.find(x => norm(x.name) === key), items = b.items.map(it => ({ foodId: it.foodId, grams: it.grams }));
+  if (!r) st.recipes.push({ id: uid(), name: b.name, items, last: b.date });
+  else if (!(r.last > b.date)) Object.assign(r, { name: b.name, items, last: b.date });
 }
 function load() { try { const raw = localStorage.getItem(KEY); if (raw) return migrate(JSON.parse(raw)); } catch (e) { console.error(e); } return blank(); }
 let S = load();
@@ -801,6 +815,38 @@ function batchSum() {
   const g = items.reduce((s, it) => s + it.grams, 0), k = batchTotals({ items }).kcal;
   $('#bSum').textContent = items.length ? `${items.length} ingredient${items.length === 1 ? '' : 's'} · ${fmt(g)} g raw${k != null ? ` · ${fmt(k)} kcal in total` : ''}` : '';
 }
+const recipeByName = name => S.recipes.find(r => norm(r.name) === norm(name));
+function renderAgain() {
+  const rs = [...S.recipes].sort((a, b) => a.last < b.last ? 1 : -1).slice(0, 10);
+  $('#bAgainWrap').hidden = !!editingBatch || !rs.length;
+  $('#bAgain').innerHTML = rs.map(r => `<span class="rchip"><button data-rid="${r.id}">${esc(r.name)}</button><button class="rx" data-forget="${r.id}" aria-label="Forget ${esc(r.name)}">×</button></span>`).join('');
+}
+function fillRecipe(r) {
+  const box = $('#bItems'), items = r.items.filter(it => foodById(it.foodId)), lost = r.items.length - items.length;
+  $('#bName').value = r.name; box.innerHTML = '';
+  for (const it of items) box.appendChild(batchRow(it));
+  box.appendChild(batchRow(null));
+  batchSum();
+  toast(lost ? `Loaded ${r.name} · ${lost} ingredient${lost === 1 ? ' is' : 's are'} no longer in your foods` : `Loaded ${r.name} from ${dShortDay(r.last)} · adjust the weights`);
+}
+const itemsEmpty = () => [...$('#bItems').children].every(row => !row.querySelector('.bfood').value.trim() && !row.querySelector('.bgrams').value.trim());
+$('#bAgain').addEventListener('click', e => {
+  const f = e.target.closest('[data-forget]');
+  if (f) {
+    const r = S.recipes.find(x => x.id === f.dataset.forget); if (!r) return;
+    if (!confirm(`Forget the recipe for ${r.name}? Batches you already cooked are kept.`)) return;
+    S.recipes = S.recipes.filter(x => x !== r); save(); renderAgain(); return;
+  }
+  const b = e.target.closest('[data-rid]'); if (!b) return;
+  const r = S.recipes.find(x => x.id === b.dataset.rid); if (!r) return;
+  if (!itemsEmpty() && !confirm(`Replace the ingredients with last time's ${r.name}?`)) return;
+  fillRecipe(r);
+});
+suggest($('#bName'), { items: () => editingBatch ? [] : S.recipes, sub: r => `last ${dShortDay(r.last)}`, onPick: r => fillRecipe(r) });
+$('#bName').addEventListener('change', () => { // typed a known dish name by hand
+  const r = !editingBatch && recipeByName($('#bName').value);
+  if (r && itemsEmpty()) fillRecipe(r);
+});
 function openBatchEditor(id) {
   editingBatch = id;
   const b = id ? batchById(id) : null;
@@ -810,7 +856,7 @@ function openBatchEditor(id) {
   $('#bNow').value = ''; $('#bNowWrap').hidden = !!b; $('#bDelete').hidden = !b;
   const box = $('#bItems'); box.innerHTML = '';
   for (const it of (b ? b.items : [null, null, null])) box.appendChild(batchRow(it));
-  batchSum();
+  batchSum(); renderAgain();
   $('#logMain').hidden = true; $('#batchEditor').hidden = false; $('#title').textContent = b ? 'Edit batch' : 'New batch';
   window.scrollTo(0, 0);
   if (!b) $('#bName').focus();
@@ -837,12 +883,12 @@ $('#bSave').onclick = () => {
       S.entries = S.entries.filter(e => e.portionId !== po.id);
       for (const it of items) S.entries.push({ id: uid(), date: po.date, foodId: it.foodId, grams: it.grams, pct: po.pct, batchId: b.id, portionId: po.id });
     }
-    save(); toast(`Saved ${name}`);
+    rememberRecipe(b); save(); toast(`Saved ${name}`);
   } else {
     const nowRaw = $('#bNow').value.trim(), now = nowRaw === '' ? 0 : parseNum(nowRaw);
     if (!(now >= 0 && now <= 100)) { toast('Eaten now must be between 0 and 100%'); return; }
     const b = { id: uid(), name, date, items, closed: null };
-    S.batches.push(b);
+    S.batches.push(b); rememberRecipe(b);
     if (now > 0) addPortion(b, date, now);
     save(); toast(now > 0 ? `Saved ${name} and logged ${fmt(now)}%` : `Saved ${name}`);
   }
@@ -1592,7 +1638,7 @@ function renderBackup() {
   const lb = S.lastBackup ? new Date(S.lastBackup) : null;
   $('#stats').innerHTML = [
     ['Foods', S.foods.length], ['Nutrients', S.nutrients.length], ['Log entries', S.entries.length],
-    ['Days logged', days], ['Jokers', S.jokers.length], ['Body records', Object.keys(S.body).length], ['Batches', S.batches.length],
+    ['Days logged', days], ['Jokers', S.jokers.length], ['Body records', Object.keys(S.body).length], ['Batches', S.batches.length], ['Recipes', S.recipes.length],
     ['Last backup', lb ? lb.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'never']
   ].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
   const age = lb ? (Date.now() - lb) / 864e5 : Infinity;
