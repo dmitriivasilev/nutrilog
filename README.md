@@ -1,74 +1,126 @@
-# NutriLog: setup guide
+# NutriLog
 
-A small phone app to log cooked ingredients by weight and export nutrition tables.
-It's plain web files with no server and no account. Your data stays on your phone.
+A small phone app for logging what you cook and eat by weight, with nutrition
+charts, body measurements and Excel export. It works offline and has no server
+or account. Your data stays on your phone.
 
-## 1. Put it online with GitHub Pages (one time, ~15 min)
+**Open the app:** https://dmitriivasilev.github.io/nutrilog/
 
-1. On github.com, click **+ → New repository**.
-   - Name: `nutrilog`
-   - Visibility: **Public**. Free GitHub Pages needs a public repo. Only the app's code goes there, never your food data.
-   - Click **Create repository**.
-2. On the new repo page, click **uploading an existing file**.
-3. Unzip `NutriLog.zip` and drag **all files** into the upload area (index.html, sw.js, manifest.webmanifest, xlsx.full.min.js, the icons, this README).
-   Click **Commit changes**.
-4. Go to **Settings → Pages**. Under *Build and deployment*, set Source to **Deploy from a branch**, then Branch: **main**, folder: **/ (root)**. Click **Save**.
-5. Wait 1–2 minutes and refresh the page. It shows your link:
-   `https://YOUR-USERNAME.github.io/nutrilog/`
+> **About the authorship.** This app was written by **Claude**, an AI model made
+> by Anthropic. The first version came from a conversation on claude.ai, and all
+> later work was done with Claude Code. Dmitrii Vasilev came up with the idea,
+> decided what it should do, tested it and maintains the repository. Claude
+> wrote the code and this README.
 
-## 2. Install it on your phone
+## Features
 
-Open the link on your phone, then:
+- **Log by raw weight.** Pick an ingredient, enter the grams and how much of it
+  you ate (e.g. 70% of a stew). Autocomplete shows matches that start with what
+  you typed first. Your most-used foods appear as one-tap buttons.
+- **Batches.** Cook once (a stew, a cake) and eat it over several days. Each
+  time, log the % of the whole batch you ate. A batch disappears when it's
+  finished, or you can throw away the rest. If you edit the recipe later, the
+  portions you already logged update to match.
+- **Jokers.** For a meal out or anything you didn't weigh: a note and an
+  optional calorie guess. The day is marked as not fully tracked.
+- **Your own food database.** Values per 100 g raw, with any nutrients you want
+  (calories, macros, vitamins and so on). Decimals work with `.` or `,`.
+- **Body & day.** Weight, waist, sleep and resting heart rate, plus low / medium
+  / high ratings for activity, energy, hunger and mood. Every field is optional.
+- **Daily targets** for any nutrient, shown as progress bars and as a target
+  line on the charts.
+- **Trends.**
+  - The main chart shows calories as a stack split by carbs / protein / fat,
+    with joker guesses on top, a strip of daily activity markers, and a
+    body-weight panel with a 7-day average and weekly rate of change.
+  - Line charts for waist, resting HR, sleep and any nutrient (e.g. B12).
+  - Day / week / month / year scales over any period, with tap-for-details
+    tooltips.
+- **Export.** Excel (ingredients × days and nutrients × days) or CSV, in
+  international or European number format.
+- **Backup & restore** as a single JSON file, e.g. to a cloud drive. The app
+  reminds you weekly.
+- **Delete by day or period**, e.g. to clear out test data.
+- Works offline after the first visit, can be installed on the home screen,
+  and follows the light / dark system setting.
 
-- **iPhone (Safari):** Share button → **Add to Home Screen**.
-- **Android (Chrome):** ⋮ menu → **Add to Home screen** / **Install app**.
+## Install on your phone
 
-**Important:** from now on, always open NutriLog from the home-screen icon.
-On iPhone, the home-screen app stores its data separately from Safari, so data you
-enter in a Safari tab won't show up in the app, and the other way around.
+1. Open the link above in your phone's browser.
+2. **Android (Chrome):** ⋮ menu → **Add to Home screen** / **Install app**.
+   **iPhone (Safari):** Share → **Add to Home Screen**.
+3. From then on, open NutriLog from the home-screen icon. On iPhone, the
+   installed app keeps its data separately from Safari tabs.
 
-It also works offline after the first open.
+Updates arrive automatically: the next time you open the app online, it loads
+the new version. Your data isn't touched.
 
-## 3. Daily use
+## Your data
 
-- **Log tab:** the date is set to today automatically. Type part of an ingredient name;
-  names that start with what you typed come first, then names that contain it.
-  Enter the raw weight in grams and tap **Add**.
-  - **Eaten %**: leave it at 100. If you threw away or didn't eat part of a stew, set e.g. 70.
-  - **🃏 Joker**: for a meal out or anything you didn't weigh. Add a note and an optional calorie guess.
-    The day gets marked as "not fully tracked" in exports.
-  - Tap an entry to change its weight or %, or tap × to delete it. Use ‹ › to log past days.
-- **Foods tab:** add an ingredient with its values **per 100 g raw** (from the label).
-  Every nutrient you already use is listed, so you just fill in numbers. Leave a field empty if unknown.
-  **+ Add a new nutrient** creates a new one (e.g. "Iron", unit mg). It then appears for all foods.
-  Decimals can be typed as `0.3` or `0,3`.
-- **Export tab:** pick a period.
-  - **A**: ingredients × dates, grams eaten (weight × eaten %).
-  - **B**: nutrients × dates, daily totals, plus joker rows if any.
-  - **Excel** contains both tables as two sheets. **CSV** exports the table shown.
-    If Excel opens the CSV in one column, switch *CSV style* to European.
+- Everything is stored in the browser on your device (`localStorage`). Nothing
+  is sent anywhere. This repository contains only the app's code.
+- Clearing the browser's site data for this page **deletes your logs**. Make
+  backups (Backup tab → **Back up now**), and restore them to move to a new
+  phone.
 
-## 4. Backup to Filen (do it weekly)
+## How the numbers are calculated
 
-- **Backup tab → Back up now.** On iPhone the share menu opens: choose **Filen** and a folder.
-  On Android the file usually lands in **Downloads**; open the Filen app and upload it from there.
-  The app reminds you when your last backup is over 7 days old.
-- **Restore:** Backup tab → **Restore from file…** → pick the file (Filen shows up in the iPhone file picker;
-  on Android, download it from Filen first if it isn't listed). This **replaces** all data on that device.
-- To use it on a new phone or your laptop: back up on the old one, restore on the new one.
+- **Eaten amount** = raw weight × eaten %. Nutrients = eaten grams × value per
+  100 g / 100.
+- **Macro split** is by energy: carbs and protein count 4 kcal/g, fat 9 kcal/g.
+  Each band's share of the calorie stack is that macro's share of the energy
+  from weighed food. Joker calorie guesses sit on top, because their split is
+  unknown.
+- **Missing days.** Between your first and last food entry, a day with nothing
+  logged is filled in with a straight line between the logged days on either
+  side. The app assumes your eating is fairly consistent. Before the first
+  entry and after the last there is no data. Body measurements are never
+  invented; the lines only connect days you measured.
+- **Week / month / year** points are the **average per day** in that period, so
+  values are comparable at every scale.
+- **7-day weight average** = mean of the weigh-ins in the last 7 days. The
+  weekly rate compares it with the average from 7 days earlier.
 
-Don't clear your browser's site data for this page. That deletes the logs, and only your backup is left.
+## Development
 
-## 5. Updating the app later
-
-Upload changed files to the same GitHub repo (they replace the old ones). The app picks up the
-new version the next time it's opened with an internet connection. Your data isn't touched.
-
-## Files
+There's no build step and no framework: plain HTML, CSS and JavaScript.
 
 | File | What it is |
 |---|---|
-| `index.html` | the whole app (screens, logic, styling) |
-| `sw.js` | makes it work offline |
-| `manifest.webmanifest`, icons | make it installable with a home-screen icon |
-| `xlsx.full.min.js` | SheetJS library (Apache 2.0 license), used only to write Excel files |
+| `index.html` | The whole app: markup, styles and logic |
+| `sw.js` | Service worker: network first, cached copy when offline |
+| `manifest.webmanifest`, icons | Make the app installable |
+| `xlsx.full.min.js` | SheetJS, used only for the Excel export |
+
+Run it locally:
+
+```sh
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+All state is one JSON object in `localStorage` under the key `nutrilog.v1`:
+
+```js
+{
+  nutrients: [{ id, name, unit }],                 // 'kcal' is built in
+  foods:     [{ id, name, values: { nutrientId: per100g } }],
+  entries:   [{ id, date, foodId, grams, pct, batchId?, portionId? }],
+  jokers:    [{ id, date, note, kcal }],
+  body:      { 'YYYY-MM-DD': { weight, waist, sleep, rhr, activity, energy, hunger, mood } },
+  batches:   [{ id, name, date, items: [{ foodId, grams }], closed }],
+  settings:  { csv, targets, trendNuts, trendHide, trendUnit },
+  lastBackup
+}
+```
+
+A batch portion is stored as ordinary entries, one per ingredient, with
+`pct` = the % of the batch eaten. Exports, totals and charts treat it like any
+other food.
+
+The live site is served by GitHub Pages from the `main` branch.
+
+## License
+
+[MIT](LICENSE) © 2026 Dmitrii Vasilev. The bundled SheetJS library is under
+Apache-2.0; see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
