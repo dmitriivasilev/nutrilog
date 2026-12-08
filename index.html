@@ -80,6 +80,11 @@ table.tbl th:first-child,table.tbl td:first-child{position:sticky;left:0;backgro
 table.tbl td.txt{text-align:left;white-space:normal;min-width:90px}
 details summary{cursor:pointer;font-weight:600}
 .bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.mmini{display:flex;align-items:center;gap:8px;margin-top:5px}
+.mmini small{margin:0;font-size:12px;color:var(--mute)}
+.mbar{display:flex;gap:2px;width:84px;height:8px;flex:none}
+.mbar i{display:block;height:100%;min-width:2px}.mbar i:first-child{border-radius:3px 0 0 3px}.mbar i:last-child{border-radius:0 3px 3px 0}.mbar i:only-child{border-radius:3px}
+.mbar i.m0{background:var(--m0)}.mbar i.m1{background:var(--m1)}.mbar i.m2{background:var(--m2)}
 .bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
 .portion{margin-top:10px}
 .portion .chips{margin:0 0 4px}
@@ -737,7 +742,7 @@ function renderBatches() {
   $('#batchCard').hidden = !open.length;
   if (!open.length) return;
   $('#batchList').innerHTML = open.map(b => {
-    const left = batchLeft(b), kcal = batchTotals(b).kcal;
+    const tot = batchTotals(b), left = batchLeft(b), kcal = tot.kcal;
     const form = openBatch === b.id ? `
       <div class="portion">
         <div class="chips">${[10, 25, 100 / 3, 50].filter(v => v < left - 0.05).map(v => `<button data-p="${v}">${v === 100 / 3 ? '⅓' : v + '%'}</button>`).join('')}<button data-p="${left}">All left (${fmt(left)}%)</button></div>
@@ -749,8 +754,20 @@ function renderBatches() {
       </div>` : '';
     return `<li data-bid="${b.id}"><div class="item"><div class="main" data-act="bopen">
         <b>🍲 ${esc(b.name)}</b><small>cooked ${esc(dShortDay(b.date))} · ${fmt(left)}% left${kcal != null ? ` · ${fmt(kcal)} kcal in total` : ''}</small>
-        <div class="bar"><i style="width:${left}%"></i></div></div></div>${form}</li>`;
+        ${macroMini(tot)}<div class="bar"><i style="width:${left}%"></i></div></div></div>${form}</li>`;
   }).join('');
+}
+function macroSplit(t) { // energy shares of carbs / protein / fat, or null if none are known
+  const e = MACROS.map(m => { const n = macroNut(m); return n ? (t[n.id] || 0) * m.kcalPerG : 0; });
+  const E = e.reduce((a, c) => a + c, 0);
+  return E > 0 ? e.map(x => x / E) : null;
+}
+function macroMini(t) {
+  const sh = macroSplit(t); if (!sh) return '';
+  const pc = x => Math.round(x * 100) + '%';
+  const txt = MACROS.map((m, j) => `${m.label} ${pc(sh[j])}`).join(' · ');
+  return `<div class="mmini" title="Energy split: ${txt}"><span class="mbar">${sh.map((x, j) => x > 0 ? `<i class="m${j}" style="flex-grow:${x.toFixed(4)}"></i>` : '').join('')}</span>
+    <small>${MACROS.map((m, j) => `${m.label[0]} ${pc(sh[j])}`).join(' · ')}</small></div>`;
 }
 const dShortDay = s => s === today() ? 'today' : s === addDays(today(), -1) ? 'yesterday' : toDate(s).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 function addBatchPortion(li) {

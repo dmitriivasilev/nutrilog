@@ -19,7 +19,8 @@ or account. Your data stays on your phone.
   you typed first. Your most-used foods appear as one-tap buttons.
 - **Batches.** Cook once (a stew, a cake) and eat it over several days. Each
   time, log the % of the whole batch you ate. A batch disappears when it's
-  finished, or you can throw away the rest. If you edit the recipe later, the
+  finished, or you can throw away the rest. Each open batch shows a small bar with its
+  carbs / protein / fat energy split, in the chart's colours. If you edit the recipe later, the
   portions you already logged update to match. The app remembers each dish:
   when you cook it again, tap it under **Cook again** (or type its name) to fill
   in last time's ingredients and weights.
